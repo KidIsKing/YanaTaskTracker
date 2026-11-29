@@ -19,3 +19,10 @@ class Task(Base):
     status: Mapped[str] = mapped_column(default=DEFAULT_STATUS)
     deadline: Mapped[datetime | None] = mapped_column(default=DEFAULT_DEADLINE)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Category(Base):
+    __tablename__ = "category"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(default=DEFAULT_CATEGORY)

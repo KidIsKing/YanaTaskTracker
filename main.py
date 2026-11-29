@@ -5,8 +5,8 @@ from fastapi import FastAPI, status, HTTPException, Depends
 from app.config import settings
 from app.database import Base, engine
 from app.dependency import get_db
-from app.schemas import TaskRequest, TaskResponse
-from app.models import Task
+from app.schemas import TaskRequest, TaskUpdate, TaskResponse, CategoryRequest, CategoryResponse
+from app.models import Task, Category
 from app.constants import DEFAULT_TITLE, categories
 
 
@@ -19,8 +19,28 @@ app = FastAPI(
 Base.metadata.create_all(bind=engine)
 
 
+@app.get("/api/v1/categories", response_model=list[CategoryResponse])
+def get_all_categories(db: Session = Depends(get_db)) -> list[CategoryResponse]:
+    return db.query(Category).all()
+
+
+@app.post("/api/v1/categories", response_model=CategoryResponse)
+def create_category(category: CategoryRequest, db: Session = Depends(get_db)) -> CategoryResponse:
+    category_with_already_exists_title = db.query(Category).filter(Category.title == category.title).first()
+    if category_with_already_exists_title:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"The category '{category.title}' already exists."
+        )
+
+    new_category = Category(title=category.title)
+    db.add(new_category)
+    db.commit()
+    return new_category
+
+
 @app.get("/api/v1/tasks", response_model=list[TaskResponse])
-def get_all_tasks(db: Session = Depends(get_db)):
+def get_all_tasks(db: Session = Depends(get_db)) -> list[TaskResponse]:
     return db.query(Task).order_by(Task.deadline).all()
 
 
@@ -43,14 +63,8 @@ def add_task(
     task_data: TaskRequest,
     db: Session = Depends(get_db),
 ) -> TaskResponse:
-    tasks = db.query(Task).all()
-    print(tasks)
-
     task_with_already_exists_title = db.query(Task).filter(Task.title == task_data.title).first()
-    if (
-        task_with_already_exists_title and
-        task_data.title in task_with_already_exists_title.title
-    ):
+    if task_with_already_exists_title:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"The task '{task_data.title}' already exists."
@@ -83,9 +97,27 @@ def add_task(
 @app.patch("/api/v1/tasks/{task_id}", response_model=TaskResponse)
 def update_task(
     task_id: int,
-    new_task_data: TaskRequest,
+    new_task_data: TaskUpdate,
     db: Session = Depends(get_db),
 ) -> TaskResponse:
+    task_with_already_exists_title = db.query(Task).filter(Task.title == new_task_data.title).first()
+    if task_with_already_exists_title:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"The task '{new_task_data.title}' already exists."
+        )
+
+    if new_task_data.deadline:
+        tomorrow = datetime.now() + timedelta(days=1)
+        if (
+            new_task_data.category == categories.today and
+            new_task_data.deadline > tomorrow
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A Task in the 'TODAY' category cannot have a deadline later than tomorrow."
+            )
+
     task = db.query(Task).filter(Task.id == task_id).first()
 
     if not task:
@@ -111,6 +143,24 @@ def replace_task(
     new_task_data: TaskRequest,
     db: Session = Depends(get_db)
 ) -> TaskResponse:
+    task_with_already_exists_title = db.query(Task).filter(Task.title == new_task_data.title).first()
+    if task_with_already_exists_title:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"The task '{new_task_data.title}' already exists."
+        )
+
+    if new_task_data.deadline:
+        tomorrow = datetime.now() + timedelta(days=1)
+        if (
+            new_task_data.category == categories.today and
+            new_task_data.deadline > tomorrow
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A Task in the 'TODAY' category cannot have a deadline later than tomorrow."
+            )
+
     task = db.query(Task).filter(Task.id == task_id).first()
 
     if not task:
@@ -118,10 +168,6 @@ def replace_task(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Task ID {task_id} not found."
         )
-
-    if new_task_data.title == DEFAULT_TITLE:
-        old_task_title = task.title
-        new_task_data.title = old_task_title
 
     update_data = new_task_data.model_dump()
     for key, value in update_data.items():
