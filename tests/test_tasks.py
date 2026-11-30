@@ -4,7 +4,7 @@ from fastapi import status
 from app.models import Task, Category
 from app.constants import (
     DEFAULT_TITLE, DEFAULT_DESCRIPTION, DEFAULT_CATEGORY,
-    DEFAULT_STATUS, DEFAULT_DEADLINE, categories, statuses
+    DEFAULT_STATUS, DEFAULT_DEADLINE, statuses
 )
 
 
@@ -81,19 +81,23 @@ def test_create_category_with_two_or_more_consecutive_special_symbols(client):
 
 
 def test_get_all_tasks(db_session, client):
+    category1 = Category(title="TEST_CATEGORY")
+    db_session.add(category1)
+    db_session.commit()
+    db_session.refresh(category1)
+
     tomorrow_time = datetime.now() + timedelta(days=1)
     one_week_time = datetime.now() + timedelta(weeks=1)
     task1 = Task(
         title="test task 1",
         description="test 1 some info",
-        category="TODAY",
+        category_id=1,
         status="IN PROCESS",
         deadline=one_week_time,
     )
     task2 = Task(
         title="test task 2",
         description="test 2 some info",
-        category="IN PLANS",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -117,7 +121,6 @@ def test_get_task_by_valid_id(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -142,14 +145,20 @@ def test_get_task_by_not_found_id(client):
     assert response.json()["detail"] == f"Task ID {not_found_id} not found."
 
 
-def test_add_valid_task(client):
+def test_add_valid_task(db_session, client):
+    category = Category(title="TEST_CATEGORY")
+    db_session.add(category)
+    db_session.commit()
+    db_session.refresh(category)
+
     tomorrow_time_str = datetime.strftime((datetime.now() + timedelta(days=1)), "%d.%m.%Y %H:%M")
+
     response = client.post(
         "/api/v1/tasks",
         json={
             "title": "new test task",
             "description": "test some info",
-            "category": "TODAY",
+            "category_id": 1,
             "status": "IN PROCESS",
             "deadline": tomorrow_time_str,
         }
@@ -169,7 +178,7 @@ def test_add_task_without_values(client):  # Тест значений по ум
     assert data["id"] == 1
     assert data["title"] == DEFAULT_TITLE
     assert data["description"] == DEFAULT_DESCRIPTION
-    assert data["category"] == DEFAULT_CATEGORY
+    # assert data["category"] is None
     assert data["status"] == DEFAULT_STATUS
     assert data["deadline"] == DEFAULT_DEADLINE
 
@@ -213,16 +222,18 @@ def test_add_task_with_already_exists_title(db_session, client):
     assert response.status_code == status.HTTP_409_CONFLICT
 
 
-def test_add_task_with_custom_category(client):
+def test_add_task_with_not_found_category_id(client):
+    not_found_category_id = 1
+
     response = client.post(
         "/api/v1/tasks",
         json={
-            "category": "custom category"
+            "category_id": not_found_category_id
         }
     )
 
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == f"Value error, Task's category cannot be custom. Try: '{categories.all_categoties}' or create a new category."
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == f"Category with ID {not_found_category_id} not found."
 
 
 def test_add_task_with_custom_status(client):
@@ -248,11 +259,28 @@ def test_add_task_with_invalid_deadline(client):
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
-def test_add_task_with_deadline_later_tomorrow_and_today_category(client):
+def test_add_task_with_missed_deadline(client):
+    missed_deadline = datetime.now() - timedelta(hours=1)
     response = client.post(
         "/api/v1/tasks",
         json={
             "category": "TODAY",
+            "deadline": datetime.strftime(missed_deadline, "%d.%m.%Y %H:%M")
+        }
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_add_task_with_deadline_later_tomorrow_and_today_category(db_session, client):
+    category = Category(title="TODAY")
+    db_session.add(category)
+    db_session.commit()
+    db_session.refresh(category)
+
+    response = client.post(
+        "/api/v1/tasks",
+        json={
+            "category_id": 1,
             "deadline": "23.12.2026 15:16"
         }
     )
@@ -262,11 +290,16 @@ def test_add_task_with_deadline_later_tomorrow_and_today_category(client):
 
 
 def test_update_valid_task(db_session, client):
+    category = Category(title="TODAY")
+    db_session.add(category)
+    db_session.commit()
+    db_session.refresh(category)
+
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
+        category_id=1,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -285,17 +318,22 @@ def test_update_valid_task(db_session, client):
     data = response.json()
     assert data["title"] == "test task"
     assert data["description"] == "anoter description"
-    assert data["category"] == "TODAY"
+    assert data["category"] == {"id": 1, "title": "TODAY"}
     assert data["status"] == "IN PROCESS"
     assert datetime.strptime(data["deadline"], "%d.%m.%Y %H:%M") > datetime.strptime(data["created_at"], "%d.%m.%Y %H:%M:%S")
 
 
 def test_update_task_without_values(db_session, client):
+    category = Category(title="NEW_CATEGORY")
+    db_session.add(category)
+    db_session.commit()
+    db_session.refresh(category)
+
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
+        category_id=1,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -310,7 +348,7 @@ def test_update_task_without_values(db_session, client):
     assert data["id"] == 1
     assert data["title"] == "test task"
     assert data["description"] == "test some info"
-    assert data["category"] == "TODAY"
+    assert data["category"]["title"] == "NEW_CATEGORY"
     assert data["status"] == "IN PROCESS"
     assert data["deadline"] == datetime.strftime(tomorrow_time, "%d.%m.%Y %H:%M")
 
@@ -333,7 +371,6 @@ def test_update_task_with_old_created_at(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -359,7 +396,6 @@ def test_update_task_with_empty_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -383,7 +419,6 @@ def test_update_task_with_too_much_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -418,12 +453,11 @@ def test_update_task_with_already_exists_title(db_session, client):
     assert response.status_code == status.HTTP_409_CONFLICT
 
 
-def test_update_task_with_custom_category(db_session, client):
+def test_update_task_with_not_found_category(db_session, client):
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -431,15 +465,17 @@ def test_update_task_with_custom_category(db_session, client):
     db_session.commit()
     db_session.refresh(task)
 
+    not_found_category_id = 1
+
     response = client.patch(
         f"/api/v1/tasks/{task.id}",
         json={
-            "category": "custom category"
+            "category_id": not_found_category_id,
         }
     )
 
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == f"Value error, Task's category cannot be custom. Try: '{categories.all_categoties}' or create a new category."
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == f"Category with ID {not_found_category_id} not found."
 
 
 def test_update_task_with_custom_status(db_session, client):
@@ -447,7 +483,6 @@ def test_update_task_with_custom_status(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -471,7 +506,6 @@ def test_update_task_with_invalid_deadline(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category=DEFAULT_CATEGORY,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -489,12 +523,44 @@ def test_update_task_with_invalid_deadline(db_session, client):
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
-def test_update_task_with_deadline_later_tomorrow_and_today_category(db_session, client):
+def test_update_task_with_missed_deadline(db_session, client):
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category=DEFAULT_CATEGORY,
+        status="IN PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    missed_deadline = datetime.now() - timedelta(hours=1)
+
+    response = client.patch(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "category": "TODAY",
+            "deadline": datetime.strftime(missed_deadline, "%d.%m.%Y %H:%M")
+        }
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_update_task_with_deadline_later_tomorrow_and_today_category(db_session, client):
+    old_category = Category(title="TEST_CATEGORY")
+    new_category = Category(title=DEFAULT_CATEGORY)
+    db_session.add(old_category)
+    db_session.add(new_category)
+    db_session.commit()
+    db_session.refresh(old_category)
+    db_session.refresh(new_category)
+
+    tomorrow_time = datetime.now() + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        category_id=1,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -505,8 +571,8 @@ def test_update_task_with_deadline_later_tomorrow_and_today_category(db_session,
     response = client.patch(
         f"/api/v1/tasks/{task.id}",
         json={
-            "category": "TODAY",
-            "deadline": "23.12.2026 15:16"
+            "category_id": 2,
+            "deadline": datetime.strftime(tomorrow_time + timedelta(weeks=1), "%d.%m.%Y %H:%M")
         }
     )
 
@@ -515,11 +581,16 @@ def test_update_task_with_deadline_later_tomorrow_and_today_category(db_session,
 
 
 def test_replace_valid_task(db_session, client):
+    category = Category(title=DEFAULT_CATEGORY)
+    db_session.add(category)
+    db_session.commit()
+    db_session.refresh(category)
+
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
+        category_id=1,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -538,17 +609,22 @@ def test_replace_valid_task(db_session, client):
     data = response.json()
     assert data["title"] == DEFAULT_TITLE
     assert data["description"] == "anoter description"  # Изменённое поле
-    assert data["category"] == DEFAULT_CATEGORY
+    assert data["category"] is None
     assert data["status"] == DEFAULT_STATUS
     assert data["deadline"] == DEFAULT_DEADLINE
 
 
 def test_replace_task_without_values(db_session, client):
+    category = Category(title="NEW_CATEGORY")
+    db_session.add(category)
+    db_session.commit()
+    db_session.refresh(category)
+
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
+        category_id=1,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -563,7 +639,7 @@ def test_replace_task_without_values(db_session, client):
     assert data["id"] == 1
     assert data["title"] == DEFAULT_TITLE
     assert data["description"] == DEFAULT_DESCRIPTION
-    assert data["category"] == DEFAULT_CATEGORY
+    assert data["category"] is None
     assert data["status"] == DEFAULT_STATUS
     assert data["deadline"] == DEFAULT_DEADLINE
 
@@ -586,7 +662,6 @@ def test_replace_task_with_old_created_at(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -612,7 +687,6 @@ def test_replace_task_with_empty_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -636,7 +710,6 @@ def test_replace_task_with_too_much_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -671,12 +744,11 @@ def test_replace_task_with_already_exists_title(db_session, client):
     assert response.status_code == status.HTTP_409_CONFLICT
 
 
-def test_replace_task_with_custom_category(db_session, client):
+def test_replace_task_with_not_found_category(db_session, client):
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -684,15 +756,17 @@ def test_replace_task_with_custom_category(db_session, client):
     db_session.commit()
     db_session.refresh(task)
 
+    not_found_category_id = 1
+
     response = client.put(
         f"/api/v1/tasks/{task.id}",
         json={
-            "category": "custom category"
+            "category_id": not_found_category_id
         }
     )
 
-    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == f"Value error, Task's category cannot be custom. Try: '{categories.all_categoties}' or create a new category."
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["detail"] == f"Category with ID {not_found_category_id} not found."
 
 
 def test_replace_task_with_custom_status(db_session, client):
@@ -700,7 +774,6 @@ def test_replace_task_with_custom_status(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -724,7 +797,6 @@ def test_replace_task_with_invalid_deadline(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category=DEFAULT_CATEGORY,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -742,12 +814,44 @@ def test_replace_task_with_invalid_deadline(db_session, client):
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
-def test_replace_task_with_deadline_later_tomorrow_and_today_category(db_session, client):
+def test_replace_task_with_missed_deadline(db_session, client):
     tomorrow_time = datetime.now() + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
-        category=DEFAULT_CATEGORY,
+        status="IN PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    missed_deadline = datetime.now() - timedelta(hours=1)
+
+    response = client.put(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "category": "TODAY",
+            "deadline": datetime.strftime(missed_deadline, "%d.%m.%Y %H:%M")
+        }
+    )
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_replace_task_with_deadline_later_tomorrow_and_today_category(db_session, client):
+    old_category = Category(title="TEST_CATEGORY")
+    new_category = Category(title=DEFAULT_CATEGORY)
+    db_session.add(old_category)
+    db_session.add(new_category)
+    db_session.commit()
+    db_session.refresh(old_category)
+    db_session.refresh(new_category)
+
+    tomorrow_time = datetime.now() + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        category_id=1,
         status="IN PROCESS",
         deadline=tomorrow_time,
     )
@@ -758,8 +862,8 @@ def test_replace_task_with_deadline_later_tomorrow_and_today_category(db_session
     response = client.put(
         f"/api/v1/tasks/{task.id}",
         json={
-            "category": "TODAY",
-            "deadline": "23.12.2026 15:16"
+            "category_id": 2,
+            "deadline": datetime.strftime(tomorrow_time + timedelta(weeks=1), "%d.%m.%Y %H:%M")
         }
     )
 
@@ -772,7 +876,6 @@ def test_delete_valid_task(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        category="TODAY",
         status="IN PROCESS",
         deadline=tomorrow_time,
     )

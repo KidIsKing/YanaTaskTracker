@@ -7,7 +7,7 @@ from app.database import Base, engine
 from app.dependency import get_db
 from app.schemas import TaskRequest, TaskUpdate, TaskResponse, CategoryRequest, CategoryResponse
 from app.models import Task, Category
-from app.constants import DEFAULT_TITLE, categories
+from app.constants import categories
 
 
 app = FastAPI(
@@ -70,10 +70,21 @@ def add_task(
             detail=f"The task '{task_data.title}' already exists."
         )
 
-    if task_data.deadline:
+    if task_data.category_id is not None:
+        category = db.query(Category).filter(Category.id == task_data.category_id).first()
+        if not category:
+            raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail=f"Category with ID {task_data.category_id} not found."
+                    )
+        task_category_id = category.id
+    else:
+        task_category_id = None
+
+    if task_data.deadline and category:
         tomorrow = datetime.now() + timedelta(days=1)
         if (
-            task_data.category == categories.today and
+            category.title == categories.today and
             task_data.deadline > tomorrow
         ):
             raise HTTPException(
@@ -84,7 +95,7 @@ def add_task(
     new_task = Task(
         title=task_data.title,
         description=task_data.description,
-        category=task_data.category,
+        category_id=task_category_id,
         status=task_data.status,
         deadline=task_data.deadline,
     )
@@ -107,10 +118,19 @@ def update_task(
             detail=f"The task '{new_task_data.title}' already exists."
         )
 
-    if new_task_data.deadline:
+    if new_task_data.category_id is not None:
+        category = db.query(Category).filter(Category.id == new_task_data.category_id).first()
+        if not category:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Category with ID {new_task_data.category_id} not found."
+            )
+        new_task_data.category_id = category.id
+
+    if new_task_data.deadline and new_task_data.category_id:
         tomorrow = datetime.now() + timedelta(days=1)
         if (
-            new_task_data.category == categories.today and
+            category.title == categories.today and
             new_task_data.deadline > tomorrow
         ):
             raise HTTPException(
@@ -150,10 +170,19 @@ def replace_task(
             detail=f"The task '{new_task_data.title}' already exists."
         )
 
-    if new_task_data.deadline:
+    if new_task_data.category_id is not None:
+        category = db.query(Category).filter(Category.id == new_task_data.category_id).first()
+        if not category:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Category with ID {new_task_data.category_id} not found."
+            )
+        new_task_data.category_id = category.id
+
+    if new_task_data.deadline and new_task_data.category_id:
         tomorrow = datetime.now() + timedelta(days=1)
         if (
-            new_task_data.category == categories.today and
+            category.title == categories.today and
             new_task_data.deadline > tomorrow
         ):
             raise HTTPException(
@@ -170,6 +199,7 @@ def replace_task(
         )
 
     update_data = new_task_data.model_dump()
+    # Обновляем атрибуты найденного объекта
     for key, value in update_data.items():
         setattr(task, key, value)
 
