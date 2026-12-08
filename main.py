@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 from fastapi import FastAPI, status, HTTPException, Depends
 
@@ -74,15 +74,15 @@ def add_task(
         category = db.query(Category).filter(Category.id == task_data.category_id).first()
         if not category:
             raise HTTPException(
-                        status_code=status.HTTP_404_NOT_FOUND,
-                        detail=f"Category with ID {task_data.category_id} not found."
-                    )
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Category with ID {task_data.category_id} not found."
+            )
         task_category_id = category.id
     else:
         task_category_id = None
 
     if task_data.deadline and category:
-        tomorrow = datetime.now() + timedelta(days=1)
+        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
         if (
             category.title == categories.today and
             task_data.deadline > tomorrow
@@ -128,7 +128,7 @@ def update_task(
         new_task_data.category_id = category.id
 
     if new_task_data.deadline and new_task_data.category_id:
-        tomorrow = datetime.now() + timedelta(days=1)
+        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
         if (
             category.title == categories.today and
             new_task_data.deadline > tomorrow
@@ -180,7 +180,7 @@ def replace_task(
         new_task_data.category_id = category.id
 
     if new_task_data.deadline and new_task_data.category_id:
-        tomorrow = datetime.now() + timedelta(days=1)
+        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
         if (
             category.title == categories.today and
             new_task_data.deadline > tomorrow

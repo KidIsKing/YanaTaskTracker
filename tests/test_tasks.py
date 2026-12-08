@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import status
 
 from app.models import Task, Category
@@ -86,8 +86,8 @@ def test_get_all_tasks(db_session, client):
     db_session.commit()
     db_session.refresh(category1)
 
-    tomorrow_time = datetime.now() + timedelta(days=1)
-    one_week_time = datetime.now() + timedelta(weeks=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    one_week_time = datetime.now(timezone.utc) + timedelta(weeks=1)
     task1 = Task(
         title="test task 1",
         description="test 1 some info",
@@ -117,7 +117,7 @@ def test_get_all_tasks(db_session, client):
 
 
 def test_get_task_by_valid_id(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -151,7 +151,7 @@ def test_add_valid_task(db_session, client):
     db_session.commit()
     db_session.refresh(category)
 
-    tomorrow_time_str = datetime.strftime((datetime.now() + timedelta(days=1)), "%d.%m.%Y %H:%M")
+    tomorrow_time_str = datetime.strftime((datetime.now(timezone.utc) + timedelta(days=1)), "%d.%m.%Y %H:%M")
 
     response = client.post(
         "/api/v1/tasks",
@@ -260,7 +260,7 @@ def test_add_task_with_invalid_deadline(client):
 
 
 def test_add_task_with_missed_deadline(client):
-    missed_deadline = datetime.now() - timedelta(hours=1)
+    missed_deadline = datetime.now(timezone.utc) - timedelta(hours=1)
     response = client.post(
         "/api/v1/tasks",
         json={
@@ -295,7 +295,7 @@ def test_update_valid_task(db_session, client):
     db_session.commit()
     db_session.refresh(category)
 
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -329,7 +329,7 @@ def test_update_task_without_values(db_session, client):
     db_session.commit()
     db_session.refresh(category)
 
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -367,7 +367,7 @@ def test_update_task_by_not_found_id(client):
 
 
 def test_update_task_with_old_created_at(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -392,7 +392,7 @@ def test_update_task_with_old_created_at(db_session, client):
 
 
 def test_update_task_with_empty_title(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -415,7 +415,7 @@ def test_update_task_with_empty_title(db_session, client):
 
 
 def test_update_task_with_too_much_title(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -454,7 +454,7 @@ def test_update_task_with_already_exists_title(db_session, client):
 
 
 def test_update_task_with_not_found_category(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -479,7 +479,7 @@ def test_update_task_with_not_found_category(db_session, client):
 
 
 def test_update_task_with_custom_status(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -502,7 +502,7 @@ def test_update_task_with_custom_status(db_session, client):
 
 
 def test_update_task_with_invalid_deadline(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -524,7 +524,7 @@ def test_update_task_with_invalid_deadline(db_session, client):
 
 
 def test_update_task_with_missed_deadline(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -535,7 +535,7 @@ def test_update_task_with_missed_deadline(db_session, client):
     db_session.commit()
     db_session.refresh(task)
 
-    missed_deadline = datetime.now() - timedelta(hours=1)
+    missed_deadline = datetime.now(timezone.utc) - timedelta(hours=1)
 
     response = client.patch(
         f"/api/v1/tasks/{task.id}",
@@ -556,7 +556,7 @@ def test_update_task_with_deadline_later_tomorrow_and_today_category(db_session,
     db_session.refresh(old_category)
     db_session.refresh(new_category)
 
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -586,7 +586,7 @@ def test_replace_valid_task(db_session, client):
     db_session.commit()
     db_session.refresh(category)
 
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -620,7 +620,7 @@ def test_replace_task_without_values(db_session, client):
     db_session.commit()
     db_session.refresh(category)
 
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -658,7 +658,7 @@ def test_replace_task_by_not_found_id(client):
 
 
 def test_replace_task_with_old_created_at(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -683,7 +683,7 @@ def test_replace_task_with_old_created_at(db_session, client):
 
 
 def test_replace_task_with_empty_title(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -706,7 +706,7 @@ def test_replace_task_with_empty_title(db_session, client):
 
 
 def test_replace_task_with_too_much_title(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -745,7 +745,7 @@ def test_replace_task_with_already_exists_title(db_session, client):
 
 
 def test_replace_task_with_not_found_category(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -770,7 +770,7 @@ def test_replace_task_with_not_found_category(db_session, client):
 
 
 def test_replace_task_with_custom_status(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -793,7 +793,7 @@ def test_replace_task_with_custom_status(db_session, client):
 
 
 def test_replace_task_with_invalid_deadline(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -815,7 +815,7 @@ def test_replace_task_with_invalid_deadline(db_session, client):
 
 
 def test_replace_task_with_missed_deadline(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -826,7 +826,7 @@ def test_replace_task_with_missed_deadline(db_session, client):
     db_session.commit()
     db_session.refresh(task)
 
-    missed_deadline = datetime.now() - timedelta(hours=1)
+    missed_deadline = datetime.now(timezone.utc) - timedelta(hours=1)
 
     response = client.put(
         f"/api/v1/tasks/{task.id}",
@@ -847,7 +847,7 @@ def test_replace_task_with_deadline_later_tomorrow_and_today_category(db_session
     db_session.refresh(old_category)
     db_session.refresh(new_category)
 
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
@@ -872,7 +872,7 @@ def test_replace_task_with_deadline_later_tomorrow_and_today_category(db_session
 
 
 def test_delete_valid_task(db_session, client):
-    tomorrow_time = datetime.now() + timedelta(days=1)
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
     task = Task(
         title="test task",
         description="test some info",
