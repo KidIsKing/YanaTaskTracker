@@ -82,10 +82,13 @@ def add_task(
         task_category_id = None
 
     if task_data.deadline and task_data.category_id:
-        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+        now = datetime.now(timezone.utc)
+        start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start_after_tomorrow = start_of_today + timedelta(days=2)
+
         if (
             category.title == categories.today and
-            task_data.deadline > tomorrow
+            task_data.deadline >= start_after_tomorrow
         ):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -128,10 +131,13 @@ def update_task(
         new_task_data.category_id = category.id
 
     if new_task_data.deadline and new_task_data.category_id:
-        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+        now = datetime.now(timezone.utc)
+        start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start_after_tomorrow = start_of_today + timedelta(days=2)
+
         if (
             category.title == categories.today and
-            new_task_data.deadline > tomorrow
+            new_task_data.deadline >= start_after_tomorrow
         ):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -180,10 +186,13 @@ def replace_task(
         new_task_data.category_id = category.id
 
     if new_task_data.deadline and new_task_data.category_id:
-        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+        now = datetime.now(timezone.utc)
+        start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start_after_tomorrow = start_of_today + timedelta(days=2)
+
         if (
             category.title == categories.today and
-            new_task_data.deadline > tomorrow
+            new_task_data.deadline >= start_after_tomorrow
         ):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

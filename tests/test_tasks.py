@@ -4,7 +4,7 @@ from fastapi import status
 from app.models import Task, Category
 from app.constants import (
     DEFAULT_TITLE, DEFAULT_DESCRIPTION, DEFAULT_CATEGORY,
-    DEFAULT_STATUS, DEFAULT_DEADLINE, statuses
+    DEFAULT_STATUS, DEFAULT_DEADLINE, Status
 )
 
 
@@ -92,13 +92,13 @@ def test_get_all_tasks(db_session, client):
         title="test task 1",
         description="test 1 some info",
         category_id=1,
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=one_week_time,
     )
     task2 = Task(
         title="test task 2",
         description="test 2 some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task1)
@@ -121,7 +121,7 @@ def test_get_task_by_valid_id(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -159,7 +159,7 @@ def test_add_valid_task(db_session, client):
             "title": "new test task",
             "description": "test some info",
             "category_id": 1,
-            "status": "IN PROCESS",
+            "status": "IN_PROCESS",
             "deadline": tomorrow_time_str,
         }
     )
@@ -245,7 +245,7 @@ def test_add_task_with_custom_status(client):
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == f"Value error, Task's status cannot be custom. Try: '{statuses.all_statuses}'."
+    assert response.json()["detail"][0]["msg"] == "Input should be 'IN_PROCESS', 'DONE' or 'BLOCKED'"
 
 
 def test_add_task_with_invalid_deadline(client):
@@ -300,7 +300,7 @@ def test_update_valid_task(db_session, client):
         title="test task",
         description="test some info",
         category_id=1,
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -319,7 +319,7 @@ def test_update_valid_task(db_session, client):
     assert data["title"] == "test task"
     assert data["description"] == "anoter description"
     assert data["category"] == {"id": 1, "title": "TODAY"}
-    assert data["status"] == "IN PROCESS"
+    assert data["status"] == "IN_PROCESS"
     assert datetime.strptime(data["deadline"], "%d.%m.%Y %H:%M") > datetime.strptime(data["created_at"], "%d.%m.%Y %H:%M:%S")
 
 
@@ -334,7 +334,7 @@ def test_update_task_without_values(db_session, client):
         title="test task",
         description="test some info",
         category_id=1,
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -349,7 +349,7 @@ def test_update_task_without_values(db_session, client):
     assert data["title"] == "test task"
     assert data["description"] == "test some info"
     assert data["category"]["title"] == "NEW_CATEGORY"
-    assert data["status"] == "IN PROCESS"
+    assert data["status"] == "IN_PROCESS"
     assert data["deadline"] == datetime.strftime(tomorrow_time, "%d.%m.%Y %H:%M")
 
 
@@ -371,7 +371,7 @@ def test_update_task_with_old_created_at(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -396,7 +396,7 @@ def test_update_task_with_empty_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -419,7 +419,7 @@ def test_update_task_with_too_much_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -458,7 +458,7 @@ def test_update_task_with_not_found_category(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -483,7 +483,7 @@ def test_update_task_with_custom_status(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -498,7 +498,7 @@ def test_update_task_with_custom_status(db_session, client):
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == f"Value error, Task's status cannot be custom. Try: '{statuses.all_statuses}'."
+    assert response.json()["detail"][0]["msg"] == "Input should be 'IN_PROCESS', 'DONE' or 'BLOCKED'"
 
 
 def test_update_task_with_invalid_deadline(db_session, client):
@@ -506,7 +506,7 @@ def test_update_task_with_invalid_deadline(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -528,7 +528,7 @@ def test_update_task_with_missed_deadline(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -561,7 +561,7 @@ def test_update_task_with_deadline_later_tomorrow_and_today_category(db_session,
         title="test task",
         description="test some info",
         category_id=1,
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -591,7 +591,7 @@ def test_replace_valid_task(db_session, client):
         title="test task",
         description="test some info",
         category_id=1,
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -625,7 +625,7 @@ def test_replace_task_without_values(db_session, client):
         title="test task",
         description="test some info",
         category_id=1,
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -662,7 +662,7 @@ def test_replace_task_with_old_created_at(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -687,7 +687,7 @@ def test_replace_task_with_empty_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -710,7 +710,7 @@ def test_replace_task_with_too_much_title(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -749,7 +749,7 @@ def test_replace_task_with_not_found_category(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -774,7 +774,7 @@ def test_replace_task_with_custom_status(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -789,7 +789,7 @@ def test_replace_task_with_custom_status(db_session, client):
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == f"Value error, Task's status cannot be custom. Try: '{statuses.all_statuses}'."
+    assert response.json()["detail"][0]["msg"] == "Input should be 'IN_PROCESS', 'DONE' or 'BLOCKED'"
 
 
 def test_replace_task_with_invalid_deadline(db_session, client):
@@ -797,7 +797,7 @@ def test_replace_task_with_invalid_deadline(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -819,7 +819,7 @@ def test_replace_task_with_missed_deadline(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -852,7 +852,7 @@ def test_replace_task_with_deadline_later_tomorrow_and_today_category(db_session
         title="test task",
         description="test some info",
         category_id=1,
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)
@@ -876,7 +876,7 @@ def test_delete_valid_task(db_session, client):
     task = Task(
         title="test task",
         description="test some info",
-        status="IN PROCESS",
+        status="IN_PROCESS",
         deadline=tomorrow_time,
     )
     db_session.add(task)

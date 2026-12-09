@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator, field_serializer
 from app.utils.datetime_utils import util_parse_deadline
 from app.constants import (
     DEFAULT_TITLE, DEFAULT_DESCRIPTION, DEFAULT_CATEGORY, DEFAULT_CATEGORY_ID,
-    DEFAULT_STATUS, DEFAULT_DEADLINE, statuses, SUPPORTED_DATETIME_FORMATS
+    DEFAULT_STATUS, DEFAULT_DEADLINE, Status
 )
 
 
@@ -55,7 +55,7 @@ class TaskRequest(BaseModel):
     title: str = Field(default=DEFAULT_TITLE, max_length=100, description="Название задачи")
     description: str | None = Field(default=DEFAULT_DESCRIPTION, max_length=250, description="Описание задачи")
     category_id: int | None = Field(default=DEFAULT_CATEGORY_ID, description="ID категории")
-    status: str = Field(default=DEFAULT_STATUS, max_length=100, description="Статус задачи")
+    status: Status = Field(default=DEFAULT_STATUS, description="Статус задачи")
     deadline: datetime | None = Field(default=DEFAULT_DEADLINE, description="Дедлайн задачи. Строго в формате: 'ДЕНЬ.МЕСЯЦ.ГОД ЧАСЫ:МИНУТЫ'")
 
     @field_validator("title")
@@ -63,15 +63,6 @@ class TaskRequest(BaseModel):
         v = v.strip()
         if not v:
             raise ValueError("Task title cannot be empty.")
-        return v
-
-    @field_validator("status")
-    def not_custom_status(cls, v: str) -> str:
-        if v not in statuses.all_statuses:
-            raise ValueError(
-                "Task's status cannot be custom. "
-                f"Try: '{statuses.all_statuses}'."
-            )
         return v
 
     @field_validator("deadline")
@@ -90,7 +81,7 @@ class TaskUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=100, description="Название задачи")
     description: str | None = Field(default=None, max_length=250, description="Описание задачи")
     category_id: int | None = Field(default=None, description="ID категории")
-    status: str | None = Field(default=None, max_length=100, description="Статус задачи")
+    status: Status | None = Field(default=None, description="Статус задачи")
     deadline: datetime | None = Field(default=None, description="Дедлайн задачи. Строго в формате: 'ДЕНЬ.МЕСЯЦ.ГОД ЧАСЫ:МИНУТЫ'")
 
     @field_validator("title")
@@ -101,18 +92,6 @@ class TaskUpdate(BaseModel):
         v = v.strip()
         if not v:
             raise ValueError("Task title cannot be empty.")
-        return v
-
-    @field_validator("status")
-    def not_custom_status(cls, v: str) -> str:
-        if v is None:
-            return None
-
-        if v not in statuses.all_statuses:
-            raise ValueError(
-                "Task's status cannot be custom. "
-                f"Try: '{statuses.all_statuses}'."
-            )
         return v
 
     @field_validator("deadline")
@@ -137,7 +116,7 @@ class TaskResponse(BaseModel):
     title: str
     description: str | None
     category: CategoryResponse | None
-    status: str
+    status: Status
     deadline: datetime | None
     created_at: datetime
 
