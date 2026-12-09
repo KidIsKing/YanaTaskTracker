@@ -81,27 +81,6 @@ class TaskRequest(BaseModel):
             raise ValueError("Deadline cannot be less than one hour.")
         return v
 
-    # @field_validator("deadline", mode="before")
-    # def parse_deadline(cls, v: datetime | None) -> datetime | None:
-    #     if v is None:
-    #         return None
-    #     if isinstance(v, datetime):
-    #         if v.tzinfo is None:  # naive
-    #             return v.replace(tzinfo=timezone.utc)  # Наклеить ярлык UTC (время не меняется)
-    #         else:  # aware
-    #             return v.astimezone(timezone.utc)  # Перевести в UTC (время меняется)
-    #     else:
-    #         deadline_formats = SUPPORTED_DATETIME_FORMATS
-    #         for dt_format in deadline_formats:
-    #             try:
-    #                 if dt_format[-1] == "z":
-    #                     return datetime.strptime(v, dt_format).astimezone(timezone.utc)
-    #                 else:
-    #                     return datetime.strptime(v, dt_format).replace(tzinfo=timezone.utc)
-    #             except ValueError:
-    #                 continue
-    #     return v
-
     @field_validator("deadline", mode="before")
     def parse_deadline(cls, v: datetime | None) -> datetime | None:
         return util_parse_deadline(v)

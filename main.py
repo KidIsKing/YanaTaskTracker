@@ -81,7 +81,7 @@ def add_task(
     else:
         task_category_id = None
 
-    if task_data.deadline and category:
+    if task_data.deadline and task_data.category_id:
         tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
         if (
             category.title == categories.today and

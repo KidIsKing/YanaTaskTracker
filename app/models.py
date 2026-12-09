@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import DateTime, func, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -19,7 +19,7 @@ class Task(Base):
     category: Mapped["Category | None"] = relationship(back_populates="tasks", passive_deletes=True)
     status: Mapped[str] = mapped_column(default=DEFAULT_STATUS)
     deadline: Mapped[datetime | None] = mapped_column(default=DEFAULT_DEADLINE)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=timezone.utc), server_default=func.now())
 
 
 class Category(Base):
