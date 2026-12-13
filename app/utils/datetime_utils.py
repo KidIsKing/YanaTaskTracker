@@ -1,6 +1,16 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.constants import SUPPORTED_DATETIME_FORMATS
+
+
+def util_actual_deadline(v: datetime | None) -> datetime | None:
+    if v is None:
+        return None
+
+    min_timedelta_for_deadline = datetime.now(timezone.utc) + timedelta(hours=1)  # 1 час
+    if v and v < min_timedelta_for_deadline:
+        raise ValueError("Deadline cannot be less than one hour.")
+    return v
 
 
 def util_parse_deadline(v: datetime | None) -> datetime | None:

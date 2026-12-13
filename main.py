@@ -114,6 +114,12 @@ def update_task(
     new_task_data: TaskUpdate,
     db: Session = Depends(get_db),
 ) -> TaskResponse:
+    if not new_task_data.model_fields_set:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Patch request must be not empty."
+        )
+
     task_with_already_exists_title = db.query(Task).filter(Task.title == new_task_data.title).first()
     if task_with_already_exists_title:
         raise HTTPException(

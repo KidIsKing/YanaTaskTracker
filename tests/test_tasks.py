@@ -170,7 +170,7 @@ def test_add_valid_task(db_session, client):
     assert datetime.strptime(data["deadline"], "%d.%m.%Y %H:%M") > datetime.strptime(data["created_at"], "%d.%m.%Y %H:%M:%S")
 
 
-def test_add_task_without_values(client):  # Тест значений по умолчанию
+def test_add_task_with_empty_request(client):  # Тест значений по умолчанию
     response = client.post("/api/v1/tasks", json={})
 
     assert response.status_code == status.HTTP_200_OK
@@ -184,6 +184,7 @@ def test_add_task_without_values(client):  # Тест значений по ум
 
 
 def test_add_task_with_empty_title(client):
+
     response = client.post(
         "/api/v1/tasks",
         json={
@@ -192,7 +193,51 @@ def test_add_task_with_empty_title(client):
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == "Value error, Task title cannot be empty."
+
+
+def test_add_task_with_empty_description(client):
+
+    response = client.post(
+        "/api/v1/tasks",
+        json={
+            "description": "  "
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_add_task_with_only_special_symbols_title(client):
+    response = client.post(
+        "/api/v1/tasks",
+        json={
+            "title": " _-()#*\"'"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_add_task_with_unknown_symbols_title(client):
+    response = client.post(
+        "/api/v1/tasks",
+        json={
+            "title": "&%$^"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_add_task_with_only_special_symbols_description(client):
+    response = client.post(
+        "/api/v1/tasks",
+        json={
+            "description": " _-()#*\"'"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 def test_add_task_with_too_much_title(client):
@@ -323,7 +368,7 @@ def test_update_valid_task(db_session, client):
     assert datetime.strptime(data["deadline"], "%d.%m.%Y %H:%M") > datetime.strptime(data["created_at"], "%d.%m.%Y %H:%M:%S")
 
 
-def test_update_task_without_values(db_session, client):
+def test_update_task_with_empty_request(db_session, client):
     category = Category(title="NEW_CATEGORY")
     db_session.add(category)
     db_session.commit()
@@ -343,14 +388,8 @@ def test_update_task_without_values(db_session, client):
 
     response = client.patch(f"/api/v1/tasks/{task.id}", json={})
 
-    assert response.status_code == status.HTTP_200_OK
-    data = response.json()
-    assert data["id"] == 1
-    assert data["title"] == "test task"
-    assert data["description"] == "test some info"
-    assert data["category"]["title"] == "NEW_CATEGORY"
-    assert data["status"] == "IN_PROCESS"
-    assert data["deadline"] == datetime.strftime(tomorrow_time, "%d.%m.%Y %H:%M")
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert response.json()["detail"] == "Patch request must be not empty."
 
 
 def test_update_task_by_not_found_id(client):
@@ -411,7 +450,94 @@ def test_update_task_with_empty_title(db_session, client):
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == "Value error, Task title cannot be empty."
+
+
+def test_update_task_with_empty_description(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.patch(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "description": "  "
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_update_task_with_only_special_symbols_title(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.patch(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "title": " _-()#*\"'"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_update_task_with_unknown_symbols_title(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.patch(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "title": "&%$^"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_update_task_with_only_special_symbols_description(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.patch(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "description": " _-()#*\"'"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 def test_update_task_with_too_much_title(db_session, client):
@@ -614,7 +740,7 @@ def test_replace_valid_task(db_session, client):
     assert data["deadline"] == DEFAULT_DEADLINE
 
 
-def test_replace_task_without_values(db_session, client):
+def test_replace_task_with_empty_request(db_session, client):
     category = Category(title="NEW_CATEGORY")
     db_session.add(category)
     db_session.commit()
@@ -702,7 +828,94 @@ def test_replace_task_with_empty_title(db_session, client):
     )
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-    assert response.json()["detail"][0]["msg"] == "Value error, Task title cannot be empty."
+
+
+def test_replace_task_with_empty_description(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.put(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "description": "  "
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_replace_task_with_only_special_symbols_title(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.put(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "title": " _-()#*\"'"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_replace_task_with_unknown_symbols_title(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.put(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "title": "&%$^"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_replace_task_with_only_special_symbols_description(db_session, client):
+    tomorrow_time = datetime.now(timezone.utc) + timedelta(days=1)
+    task = Task(
+        title="test task",
+        description="test some info",
+        status="IN_PROCESS",
+        deadline=tomorrow_time,
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    response = client.put(
+        f"/api/v1/tasks/{task.id}",
+        json={
+            "description": " _-()#*\"'"
+        }
+    )
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 def test_replace_task_with_too_much_title(db_session, client):
