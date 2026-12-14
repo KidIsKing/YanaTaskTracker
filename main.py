@@ -81,7 +81,10 @@ def get_all_tasks(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Order cannot be longer than sorting fields."
         )
-    order += [SortOrder.asc] * (len(sort_by) - len(order))
+    if sort_by == []:
+        order = []
+    else:
+        order += [SortOrder.asc] * (len(sort_by) - len(order))
 
     # Второй уровень базовой сортировки
     if TaskSortField.deadline not in sort_by:

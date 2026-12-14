@@ -1,7 +1,7 @@
 from string import ascii_uppercase, ascii_lowercase, digits
 
 
-russian_letters = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+russian_letters = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"
 special_symbols = " _()#<>*'\""
 allowed_symbols = ascii_uppercase + ascii_lowercase + russian_letters + digits + special_symbols
 
