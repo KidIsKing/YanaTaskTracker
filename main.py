@@ -1,13 +1,27 @@
 from datetime import datetime, timedelta, timezone
+from sqlalchemy import asc, desc, select
 from sqlalchemy.orm import Session
-from fastapi import FastAPI, status, HTTPException, Depends
+from fastapi import FastAPI, status, HTTPException, Depends, Query
 
 from app.config import settings
 from app.database import Base, engine
 from app.dependency import get_db
 from app.schemas import TaskRequest, TaskUpdate, TaskResponse, CategoryRequest, CategoryResponse
+from app.enums import TaskSortField, SortOrder
 from app.models import Task, Category
 from app.constants import categories
+
+
+# Список сортируемых полей
+SORT_COLUMNS = {
+    TaskSortField.id: Task.id,
+    TaskSortField.title: Task.title,
+    TaskSortField.description: Task.description,
+    TaskSortField.category_id: Task.category_id,
+    TaskSortField.status: Task.status,
+    TaskSortField.deadline: Task.deadline,
+    TaskSortField.created_at: Task.created_at,
+}
 
 
 app = FastAPI(
@@ -40,8 +54,47 @@ def create_category(category: CategoryRequest, db: Session = Depends(get_db)) ->
 
 
 @app.get("/api/v1/tasks", response_model=list[TaskResponse])
-def get_all_tasks(db: Session = Depends(get_db)) -> list[TaskResponse]:
-    return db.query(Task).order_by(Task.deadline).all()
+def get_all_tasks(
+    sort_by: str = Query(
+        default="deadline",
+        description="Поля через запятую: 'title, id'."
+    ),
+    order: str = Query(
+        default="asc",
+        description="Порядок через запятую: 'asc, desc'."
+    ),
+    db: Session = Depends(get_db)
+):
+    # Парсим и нормализуем списки сортировок и их режимов
+    try:
+        sort_by = [TaskSortField(s.strip()) for s in sort_by.split(",") if s.strip()]
+        order = [SortOrder(s.strip()) for s in order.split(",") if s.strip()]
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Uknown field or mode of sorting."
+        )
+
+    # Нормализуем поля для сортировки и формат сортировки для каждого
+    if sort_by != [] and len(order) > len(sort_by):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Order cannot be longer than sorting fields."
+        )
+    order += [SortOrder.asc] * (len(sort_by) - len(order))
+
+    # Второй уровень базовой сортировки
+    if TaskSortField.deadline not in sort_by:
+        sort_by.append(TaskSortField.deadline)
+        order.append(SortOrder.asc)
+    # Третий уровень встроенной сортировки
+    if TaskSortField.id not in sort_by:
+        sort_by.append(TaskSortField.id)
+        order.append(SortOrder.asc)
+
+    expressions = [desc(SORT_COLUMNS[f]) if o == SortOrder.desc else asc(SORT_COLUMNS[f]) for f, o in zip(sort_by, order)]
+    stmt = select(Task).order_by(*expressions)
+    return db.scalars(stmt).all()
 
 
 @app.get("/api/v1/tasks/{task_id}", response_model=TaskResponse)
