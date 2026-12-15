@@ -17,7 +17,7 @@ class Status(StrEnum):
 categories = Category()
 
 DEFAULT_TITLE = "task title"
-DEFAULT_DESCRIPTION = "task description"
+DEFAULT_DESCRIPTION = None
 DEFAULT_CATEGORY = categories.today
 DEFAULT_CATEGORY_ID = None
 DEFAULT_STATUS = Status.IN_PROCESS

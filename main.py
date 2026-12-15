@@ -2,12 +2,14 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import asc, desc, select
 from sqlalchemy.orm import Session
 from fastapi import FastAPI, status, HTTPException, Depends, Query
+from fastapi_filter import FilterDepends
 
 from app.config import settings
 from app.database import Base, engine
 from app.dependency import get_db
 from app.schemas import TaskRequest, TaskUpdate, TaskResponse, CategoryRequest, CategoryResponse
 from app.enums import TaskSortField, SortOrder
+from app.filters import TaskFilter
 from app.models import Task, Category
 from app.constants import categories
 
@@ -55,6 +57,7 @@ def create_category(category: CategoryRequest, db: Session = Depends(get_db)) ->
 
 @app.get("/api/v1/tasks", response_model=list[TaskResponse])
 def get_all_tasks(
+    task_filter: TaskFilter = FilterDepends(TaskFilter),
     sort_by: str = Query(
         default="deadline",
         description="Поля через запятую: 'title, id'."
@@ -65,6 +68,12 @@ def get_all_tasks(
     ),
     db: Session = Depends(get_db)
 ):
+    if task_filter.category.title__ilike:
+        query = select(Task).outerjoin(Category, Task.category_id == Category.id)
+    else:
+        query = select(Task)
+    query = task_filter.filter(query)
+
     # Парсим и нормализуем списки сортировок и их режимов
     try:
         sort_by = [TaskSortField(s.strip()) for s in sort_by.split(",") if s.strip()]
@@ -72,7 +81,7 @@ def get_all_tasks(
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Uknown field or mode of sorting."
+            detail="Unknown field or mode of sorting."
         )
 
     # Нормализуем поля для сортировки и формат сортировки для каждого
@@ -86,17 +95,13 @@ def get_all_tasks(
     else:
         order += [SortOrder.asc] * (len(sort_by) - len(order))
 
-    # Второй уровень базовой сортировки
-    if TaskSortField.deadline not in sort_by:
-        sort_by.append(TaskSortField.deadline)
-        order.append(SortOrder.asc)
-    # Третий уровень встроенной сортировки
+    # Встроенная сортировка
     if TaskSortField.id not in sort_by:
         sort_by.append(TaskSortField.id)
         order.append(SortOrder.asc)
 
     expressions = [desc(SORT_COLUMNS[f]) if o == SortOrder.desc else asc(SORT_COLUMNS[f]) for f, o in zip(sort_by, order)]
-    stmt = select(Task).order_by(*expressions)
+    stmt = query.order_by(*expressions)
     return db.scalars(stmt).all()
 
 

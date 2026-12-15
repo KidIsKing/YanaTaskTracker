@@ -1,5 +1,5 @@
-from string import ascii_uppercase, ascii_lowercase, digits
-from datetime import datetime, timedelta, timezone
+from string import ascii_uppercase, digits
+from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, field_serializer
 
 from app.utils import str_utils
