@@ -1,3 +1,4 @@
+from typing import Generic, TypeVar
 from string import ascii_uppercase, digits
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator, field_serializer
@@ -8,6 +9,9 @@ from app.constants import (
     DEFAULT_TITLE, DEFAULT_DESCRIPTION, DEFAULT_CATEGORY, DEFAULT_CATEGORY_ID,
     DEFAULT_STATUS, DEFAULT_DEADLINE, Status
 )
+
+
+T = TypeVar("T")
 
 
 class CategoryRequest(BaseModel):
@@ -141,9 +145,16 @@ class TaskResponse(BaseModel):
     @field_serializer("deadline")
     def serialize_deadline(self, v: datetime | None) -> str | None:
         if isinstance(v, datetime):
-            return v.strftime("%d.%m.%Y %H:%M")
+            return v.strftime("%d.%m.%Y %H:%M%z")
         return v
 
     @field_serializer("created_at")
     def serialize_created_at(self, v: datetime) -> str:
-        return v.strftime("%d.%m.%Y %H:%M:%S")
+        return v.strftime("%d.%m.%Y %H:%M:%S%z")
+
+
+class PaginatedResponse(BaseModel, Generic[T]):
+    items: list[T] = Field(description="Список элементов на текущей странице")
+    total: int = Field(ge=0, description="Общее количество записей в базе")
+    limit: int = Field(ge=1, description="Количество записей на странице")
+    offset: int = Field(ge=0, description="Смещение от начала списка")

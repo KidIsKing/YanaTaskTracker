@@ -1,6 +1,6 @@
 from typing import Annotated
 from datetime import datetime
-from pydantic import Field, field_validator, BeforeValidator
+from pydantic import Field, BeforeValidator
 from fastapi_filter import FilterDepends, with_prefix
 from fastapi_filter.contrib.sqlalchemy import Filter
 
@@ -42,19 +42,19 @@ class TaskFilter(Filter):
     )
 
     # Диапазон дат
-    deadline__gte: DeadlineFilterField | None = Field(
+    deadline__gte: DeadlineFilterField = Field(
         default=None,
         description="Дедлайн с какого момента показать, нестрогое сравнение."
     )
-    deadline__lt: DeadlineFilterField | None = Field(
+    deadline__lt: DeadlineFilterField = Field(
         default=None,
         description="Дедлайн до какого момента показать, строгое сравнение."
     )
-    created_at__gte: DeadlineFilterField | None = Field(
+    created_at__gte: DeadlineFilterField = Field(
         default=None,
         description="Время создания с какого момента показать, нестрогое сравнение."
     )
-    created_at__lt: DeadlineFilterField | None = Field(
+    created_at__lt: DeadlineFilterField = Field(
         default=None,
         description="Время создания до какого момента показать, строгое сравнение."
     )
@@ -66,14 +66,3 @@ class TaskFilter(Filter):
 
     class Constants(Filter.Constants):
         model = Task
-
-    @field_validator(
-        "deadline__gte",
-        "deadline__lt",
-        "created_at__gte",
-        "created_at__lt",
-        mode="before"
-    )
-    @classmethod
-    def parse_deadline(cls, v: datetime | None) -> datetime | None:
-        return datetime_utils.util_parse_deadline(v)

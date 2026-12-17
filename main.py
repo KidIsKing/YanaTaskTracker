@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import asc, desc, select
+from sqlalchemy import asc, desc, select, func
 from sqlalchemy.orm import Session
 from fastapi import FastAPI, status, HTTPException, Depends, Query
 from fastapi_filter import FilterDepends
@@ -7,7 +7,7 @@ from fastapi_filter import FilterDepends
 from app.config import settings
 from app.database import Base, engine
 from app.dependency import get_db
-from app.schemas import TaskRequest, TaskUpdate, TaskResponse, CategoryRequest, CategoryResponse
+from app.schemas import TaskRequest, TaskUpdate, TaskResponse, PaginatedResponse, CategoryRequest, CategoryResponse
 from app.enums import TaskSortField, SortOrder
 from app.filters import TaskFilter
 from app.models import Task, Category
@@ -55,7 +55,7 @@ def create_category(category: CategoryRequest, db: Session = Depends(get_db)) ->
     return new_category
 
 
-@app.get("/api/v1/tasks", response_model=list[TaskResponse])
+@app.get("/api/v1/tasks", response_model=PaginatedResponse[TaskResponse])
 def get_all_tasks(
     task_filter: TaskFilter = FilterDepends(TaskFilter),
     sort_by: str = Query(
@@ -66,9 +66,11 @@ def get_all_tasks(
         default="asc",
         description="Порядок через запятую: 'asc, desc'."
     ),
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db)
 ):
-    if task_filter.category.title__ilike:
+    if task_filter.category.title__ilike is not None:
         query = select(Task).outerjoin(Category, Task.category_id == Category.id)
     else:
         query = select(Task)
@@ -102,7 +104,19 @@ def get_all_tasks(
 
     expressions = [desc(SORT_COLUMNS[f]) if o == SortOrder.desc else asc(SORT_COLUMNS[f]) for f, o in zip(sort_by, order)]
     stmt = query.order_by(*expressions)
-    return db.scalars(stmt).all()
+
+    total_query = select(func.count()).select_from(query.subquery())
+    total = db.scalar(total_query)
+
+    items_query = stmt.limit(limit).offset(offset)
+    items = db.scalars(items_query).all()
+
+    return {
+        "items": items,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @app.get("/api/v1/tasks/{task_id}", response_model=TaskResponse)
